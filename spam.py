@@ -4,7 +4,7 @@ import string
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib
-matplotlib.use('Agg')
+matplotlib.use('Agg')  # Important for running in non-GUI environments
 import seaborn as sns
 from sklearn.model_selection import train_test_split
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -36,23 +36,32 @@ stop_words = set(stopwords.words('english'))
 sns.set(style="whitegrid")
 plt.rcParams['figure.figsize'] = (10, 6)
 
+
 def clean_text(text):
-    """Cleans raw text by lowercasing, removing URLs/punctuation/numbers,
-    removing stop words, and stemming remaining words."""
+    """
+    Cleans raw text by lowercasing, removing URLs/punctuation/numbers,
+    removing stop words, and stemming remaining words.
+    
+    Args:
+        text (str): Raw text to clean
+        
+    Returns:
+        str: Cleaned text
+    """
     if not isinstance(text, str):
         return ""
     
-    # 1. Lowercase
+    # Convert to lowercase
     text = text.lower()
     
-    # 2. Remove URLs
+    # Remove URLs
     text = re.sub(r'http\S+|www\S+|https\S+', '', text, flags=re.MULTILINE)
     
-    # 3. Remove Punctuation and Digits
+    # Remove Punctuation and Digits
     translator = str.maketrans('', '', string.punctuation + string.digits)
     text = text.translate(translator)
     
-    # 4. Tokenize, Filter Stop Words, and Stem
+    # Tokenize, Filter Stop Words, and Stem
     tokens = text.split()
     cleaned_tokens = [
         stemmer.stem(word) 
@@ -62,67 +71,88 @@ def clean_text(text):
     
     return " ".join(cleaned_tokens)
 
+
 def extract_features(text):
-    """Extracts numerical features from raw text that are highly indicative of spam."""
+    """
+    Extracts numerical features from raw text that are highly indicative of spam.
+    These features complement the TF-IDF text representation.
+    
+    Args:
+        text (str): Input text to extract features from
+        
+    Returns:
+        list: List of 8 numerical features
+    """
     if not isinstance(text, str):
         return [0] * 8
     
     length = len(text)
     word_count = len(text.split())
     
-    # Case Features
+    # Calculate uppercase character ratio
     upper_count = sum(1 for c in text if c.isupper())
     upper_ratio = upper_count / length if length > 0 else 0
     
-    # Punctuation & Symbol Features
+    # Count special punctuation and currency symbols
     exclamation_count = text.count('!')
     dollar_count = text.count('$') + text.count('£') + text.count('€')
     
-    # Digit Features
+    # Calculate digit ratio (often higher in spam)
     digit_count = sum(c.isdigit() for c in text)
     digit_ratio = digit_count / length if length > 0 else 0
     
-    # URL Pattern Features (optimized)
+    # Find URLs in text (common in spam)
     url_count = len(re.findall(r'https?://[^\s<>"]+|www\.[^\s<>"]+', text, re.IGNORECASE))
     
-    # Phone/Number Pattern Features (optimized to avoid catastrophic backtracking)
-    # Look for sequences of 5 or more digits that might indicate phone numbers
+    # Find potential phone numbers (sequences of 5+ digits)
     phone_count = len(re.findall(r'(?:\D|^)(\d{5,})(?=\D|$)', text))
     
     return [
-        length,
-        word_count,
-        upper_ratio,
-        exclamation_count,
-        dollar_count,
-        digit_ratio,
-        url_count,
-        phone_count
+        length,              # Total character count
+        word_count,          # Total word count
+        upper_ratio,         # Ratio of uppercase letters
+        exclamation_count,   # Count of exclamation marks
+        dollar_count,        # Count of currency symbols
+        digit_ratio,         # Ratio of digits in text
+        url_count,           # Count of URLs
+        phone_count          # Count of potential phone numbers
     ]
 
+
 def print_evaluation_metrics(y_true, y_pred, y_prob):
-    """Prints a comprehensive report including all key metrics."""
+    """
+    Prints a comprehensive report including all key metrics.
+    
+    Args:
+        y_true: True labels
+        y_pred: Predicted labels
+        y_prob: Prediction probabilities
+    """
     print("\n" + "="*50)
     print("📊 COMPREHENSIVE MODEL EVALUATION")
     print("="*50)
     
+    # Calculate core metrics
     acc = accuracy_score(y_true, y_pred)
     prec = precision_score(y_true, y_pred)
     rec = recall_score(y_true, y_pred)
     f1 = f1_score(y_true, y_pred)
     
+    # Calculate ROC AUC if possible
     try:
-        roc_auc_val = auc(roc_curve(y_true, y_prob)[0], roc_curve(y_true, y_prob)[1])
+        fpr, tpr, _ = roc_curve(y_true, y_prob)
+        roc_auc_val = auc(fpr, tpr)
     except ValueError:
         roc_auc_val = "N/A"
 
+    # Print metrics
     print(f"{'Accuracy':<25}: {acc:.4f} ({acc*100:.2f}%)")
     print(f"{'Precision':<25}: {prec:.4f} ({prec*100:.2f}%)")
     print(f"{'Recall (Sensitivity)':<25}: {rec:.4f} ({rec*100:.2f}%)")
     print(f"{'F1-Score':<25}: {f1:.4f} ({f1*100:.2f}%)")
     print(f"{'ROC-AUC Score':<25}: {roc_auc_val if isinstance(roc_auc_val, str) else f'{roc_auc_val:.4f}'}")
     
-    # Confusion Matrix Breakdown
+    # Detailed confusion matrix breakdown
     tn, fp, fn, tp = confusion_matrix(y_true, y_pred).ravel()
     
     print("\n--- Confusion Matrix Breakdown ---")
@@ -134,8 +164,16 @@ def print_evaluation_metrics(y_true, y_pred, y_prob):
     print("\n--- Detailed Classification Report ---")
     print(classification_report(y_true, y_pred, target_names=['Ham (Not Spam)', 'Spam']))
 
+
 def save_model(model, vectorizer, feature_cols):
-    """Save the trained model, vectorizer and feature column names"""
+    """
+    Save the trained model, vectorizer and feature column names to disk.
+    
+    Args:
+        model: Trained model to save
+        vectorizer: Fitted TF-IDF vectorizer to save
+        feature_cols: List of feature column names
+    """
     print("💾 Saving model and vectorizer...")
     
     # Save the model
@@ -152,7 +190,16 @@ def save_model(model, vectorizer, feature_cols):
     
     print("✅ Model, vectorizer and feature columns saved successfully!")
 
+
 def main():
+    """
+    Main function to run the spam detection training pipeline:
+    1. Load data
+    2. Engineer features
+    3. Train model
+    4. Evaluate model
+    5. Save model artifacts
+    """
     # --- 1. LOAD THE DATA ---
     print("📂 Loading dataset...")
     if not os.path.exists('spam.csv'):
@@ -160,9 +207,10 @@ def main():
         sys.exit(1)
         
     try:
+        # Load and prepare the dataset
         df = pd.read_csv('spam.csv', encoding='latin-1')
-        df = df[['v1', 'v2']]
-        df.columns = ['label', 'message']
+        df = df[['v1', 'v2']]  # Select only the relevant columns
+        df.columns = ['label', 'message']  # Rename for clarity
         print(f"✅ Loaded {len(df)} messages.")
     except Exception as e:
         print(f"❌ Error loading data: {e}")
@@ -183,12 +231,16 @@ def main():
 
     # --- 3. ADVANCED FEATURE ENGINEERING ---
     print("⚙️ Engineering Advanced Features...")
-    feature_cols = ['msg_length', 'word_count', 'upper_ratio', 'exclamation_count', 
-                    'dollar_count', 'digit_ratio', 'url_count', 'phone_count']
+    # Define feature column names
+    feature_cols = [
+        'msg_length', 'word_count', 'upper_ratio', 'exclamation_count', 
+        'dollar_count', 'digit_ratio', 'url_count', 'phone_count'
+    ]
     
+    # Apply feature extraction to each message
     df[feature_cols] = df['message'].apply(lambda x: pd.Series(extract_features(x)))
     
-    # Encode labels
+    # Map labels to numeric values (0 for ham, 1 for spam)
     df['label_num'] = df['label'].map({'ham': 0, 'spam': 1})
 
     # --- 4. PLOT 2: AFTER FEATURE ENGINEERING ---
@@ -206,21 +258,24 @@ def main():
     df['clean_message'] = df['message'].apply(clean_text)
 
     # --- 6. SPLIT THE DATA ---
+    # Separate text features from structural features
     X_text = df['clean_message']
     X_struct = df[feature_cols]
     y = df['label_num']
 
+    # Split into training and testing sets (80/20 split)
     X_train_txt, X_test_txt, X_train_struct, X_test_struct, y_train, y_test = train_test_split(
         X_text, X_struct, y, test_size=0.2, random_state=42, stratify=y
     )
 
     # --- 7. VECTORIZATION & COMBINING FEATURES ---
     print("🔢 Vectorizing Text and Combining Features...")
-    tfidf = TfidfVectorizer(max_features=3000, ngram_range=(1, 2))
+    # Create TF-IDF vectors for text data
+    tfidf = TfidfVectorizer(max_features=3000, ngram_range=(1, 2))  # Include unigrams and bigrams
     X_train_txt_vec = tfidf.fit_transform(X_train_txt)
     X_test_txt_vec = tfidf.transform(X_test_txt)
 
-    # Combine Sparse Text Matrix with Dense Structural Features
+    # Combine sparse text matrix with dense structural features
     X_train_combined = hstack([X_train_txt_vec, X_train_struct.values])
     X_test_combined = hstack([X_test_txt_vec, X_test_struct.values])
 
@@ -266,11 +321,20 @@ def main():
     plt.close()
     print("✅ Saved 'model_performance.png'")
 
-    # Save the trained model and vectorizer
+    # Save the trained model and vectorizer for later use
     save_model(model, tfidf, feature_cols)
 
     # --- 11. LIVE TESTING FUNCTION ---
     def predict_spam(text):
+        """
+        Test function to predict if a single text is spam or ham.
+        
+        Args:
+            text (str): Text to classify
+            
+        Returns:
+            str: Formatted prediction result
+        """
         feats = np.array([extract_features(text)])
         clean = clean_text(text)
         txt_vec = tfidf.transform([clean])
@@ -286,6 +350,7 @@ def main():
     print("🧪 LIVE MESSAGE TESTS")
     print("="*50)
 
+    # Test with sample messages
     test_messages = [
         "Congratulations! You've won a $1000 Walmart gift card. Click here to claim.",
         "Hey, are we still on for dinner tonight?",
@@ -304,6 +369,7 @@ def main():
     print("   - plot_before_fe.png")
     print("   - plot_after_fe.png")
     print("   - model_performance.png")
+
 
 if __name__ == "__main__":
     main()

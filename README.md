@@ -53,6 +53,7 @@ SpamMailChecker/
 ├── feature_columns.pkl  # Feature column names (will be generated)
 ├── requirements.txt     # Python dependencies
 ├── README.md           # Documentation
+├── LICENSE             # MIT License
 └── .gitignore          # Git ignore rules
 ```
 
@@ -116,13 +117,21 @@ The web app will be available at `http://localhost:8501` (or similar port).
 - **F1-Score**: ~91.17%
 - **ROC-AUC**: ~97.24%
 
+## 💡 Code Quality
+
+The codebase has been designed with the following principles:
+- **Readable**: Well-commented and documented functions
+- **Modular**: Separated concerns between data processing, model training, and UI
+- **Efficient**: Optimized feature extraction and caching for web app
+- **Maintainable**: Clear function signatures and consistent style
+
 ## 🤝 Contributing
 
 Contributions are welcome! Please feel free to submit a Pull Request. For major changes, open an issue first to discuss what you would like to change.
 
 ## 📜 License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
 ## 🙏 Acknowledgments
 

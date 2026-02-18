@@ -12,6 +12,7 @@ from scipy.sparse import hstack
 import pickle
 import os
 
+
 # Ensure NLTK data is available
 try:
     stopwords.words('english')
@@ -22,9 +23,18 @@ except LookupError:
 stemmer = PorterStemmer()
 stop_words = set(stopwords.words('english'))
 
+
 def clean_text(text):
-    """Cleans raw text by lowercasing, removing URLs/punctuation/numbers,
-    removing stop words, and stemming remaining words."""
+    """
+    Cleans raw text by lowercasing, removing URLs/punctuation/numbers,
+    removing stop words, and stemming remaining words.
+    
+    Args:
+        text (str): Raw text to clean
+        
+    Returns:
+        str: Cleaned text
+    """
     if not isinstance(text, str):
         return ""
     
@@ -48,8 +58,18 @@ def clean_text(text):
     
     return " ".join(cleaned_tokens)
 
+
 def extract_features(text):
-    """Extracts numerical features from raw text that are highly indicative of spam."""
+    """
+    Extracts numerical features from raw text that are highly indicative of spam.
+    These features complement the TF-IDF text representation.
+    
+    Args:
+        text (str): Input text to extract features from
+        
+    Returns:
+        list: List of 8 numerical features
+    """
     if not isinstance(text, str):
         return [0] * 8
     
@@ -86,9 +106,15 @@ def extract_features(text):
         phone_count
     ]
 
+
 @st.cache_resource
 def load_model():
-    """Load the pre-trained model and vectorizer"""
+    """
+    Load the pre-trained model and vectorizer from disk.
+    
+    Returns:
+        tuple: (model, vectorizer, feature_cols) or (None, None, None) if files not found
+    """
     # Check if the model files exist
     model_path = 'spam_model.pkl'
     vectorizer_path = 'tfidf_vectorizer.pkl'
@@ -112,16 +138,34 @@ def load_model():
     
     return model, tfidf, feature_cols
 
+
 def predict_spam(text, model, tfidf, feature_cols):
-    """Predict if a text is spam or not"""
+    """
+    Predict if a text is spam or not using the loaded model.
+    
+    Args:
+        text (str): Text to classify
+        model: Loaded trained model
+        tfidf: Loaded TF-IDF vectorizer
+        feature_cols: Feature column names
+        
+    Returns:
+        tuple: (prediction_status, confidence_score)
+    """
     if model is None:
         return "Error: Model not loaded", 0.0
     
+    # Extract structural features
     feats = np.array([extract_features(text)]).reshape(1, -1)
+    
+    # Process text for TF-IDF features
     clean = clean_text(text)
     txt_vec = tfidf.transform([clean])
+    
+    # Combine TF-IDF and structural features
     combined = hstack([txt_vec, feats])
     
+    # Make prediction
     pred = model.predict(combined)[0]
     prob = model.predict_proba(combined)[0]
     
@@ -131,20 +175,26 @@ def predict_spam(text, model, tfidf, feature_cols):
     status = "SPAM 🚫" if pred == 1 else "HAM (Safe) ✅"
     return status, confidence
 
+
 def main():
+    """
+    Main function to run the Streamlit UI for spam detection.
+    """
+    # Configure the page
     st.set_page_config(
         page_title="Spam Mail Checker",
         page_icon="📧",
         layout="wide"
     )
     
+    # Page header
     st.title("📧 Spam Mail Checker")
     st.markdown("""
     **Detect spam emails with machine learning.**  
     Enter your email text below to check if it's spam or legitimate (ham).
     """)
     
-    # Load model
+    # Load model with progress indicator
     with st.spinner("Loading model..."):
         model, tfidf, feature_cols = load_model()
     
@@ -156,9 +206,13 @@ def main():
     
     # Input section
     st.header("Enter Email Text")
-    input_text = st.text_area("Type or paste the email text here:", height=150, 
-                              placeholder="Enter the email message to check for spam...")
+    input_text = st.text_area(
+        "Type or paste the email text here:", 
+        height=150, 
+        placeholder="Enter the email message to check for spam..."
+    )
     
+    # Analyze button
     if st.button("🔍 Check for Spam", type="primary"):
         if input_text.strip() == "":
             st.warning("⚠️ Please enter some text to analyze.")
@@ -166,7 +220,7 @@ def main():
             with st.spinner("Analyzing..."):
                 status, confidence = predict_spam(input_text, model, tfidf, feature_cols)
                 
-                # Display result
+                # Display result in two columns
                 col1, col2 = st.columns(2)
                 
                 with col1:
@@ -248,6 +302,7 @@ def main():
         The model then calculates the probability that your message is spam based on patterns 
         learned during training.
         """)
+
 
 if __name__ == "__main__":
     main()
